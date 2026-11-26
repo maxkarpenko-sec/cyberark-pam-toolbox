@@ -1,0 +1,17 @@
+# Retrieves a secret from the CyberArk Central Credential Provider with Ansible.
+#   ansible-galaxy collection install cyberark.pas
+#   ansible-playbook getcred.yml
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Retrieve the account from the CCP
+      cyberark.pas.cyberark_credential:
+        api_base_url: "https://ccp.example.local"
+        app_id: "MyApp"
+        query: "Safe=MySafe;Object=MyAccount"
+      register: ccp
+      no_log: true
+
+    - name: Show the user name (never the secret)
+      ansible.builtin.debug:
+        msg: "User: {{ ccp.result.UserName }}"
