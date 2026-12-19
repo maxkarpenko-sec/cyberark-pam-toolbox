@@ -1,0 +1,53 @@
+# A privileged job on a server with no credential in the playbook or in the inventory:
+# play 1 asks the CyberArk Central Credential Provider for the account, play 2 connects
+# with what came back. Host address, user name and secret all come from the Vault.
+#
+#   ansible-galaxy collection install cyberark.pas
+#   dnf install sshpass          # SSH password authentication needs it on the controller
+#   ansible-playbook ccp_ssh_job.yml
+- name: Get the account from the CCP
+  hosts: localhost
+  gather_facts: false
+  vars:
+    ccp_url: "https://ccp.example.local"
+    ccp_app_id: "AnsibleApp"
+    ccp_query: "Safe=LinuxRoot;Object=web01-root"
+  tasks:
+    - name: Retrieve the account
+      cyberark.pas.cyberark_credential:
+        api_base_url: "{{ ccp_url }}"
+        app_id: "{{ ccp_app_id }}"
+        query: "{{ ccp_query }}"
+      register: ccp
+      no_log: true
+
+    - name: Show which account came back (never the secret)
+      ansible.builtin.debug:
+        msg: "{{ ccp.result.UserName }}@{{ ccp.result.Address }}"
+
+    - name: Build the target host from the account
+      ansible.builtin.add_host:
+        name: ccp_target
+        ansible_host: "{{ ccp.result.Address }}"
+        ansible_user: "{{ ccp.result.UserName }}"
+        ansible_password: "{{ ccp.result.Content }}"
+        ansible_connection: ssh
+        # Password only, so /var/log/secure on the target shows "Accepted password":
+        # proof that the secret from the Vault was used, not a key left on the controller.
+        ansible_ssh_common_args: "-o PreferredAuthentications=password -o PubkeyAuthentication=no"
+      no_log: true
+      changed_when: false
+
+- name: Privileged job on the target
+  hosts: ccp_target
+  gather_facts: false
+  tasks:
+    - name: Make sure the package is installed
+      ansible.builtin.dnf:
+        name: nano
+        state: present
+      register: pkg
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: nano {{ 'installed now' if pkg.changed else 'was already installed' }}"

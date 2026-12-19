@@ -6,6 +6,7 @@ Small, self-contained scripts and examples from day-to-day CyberArk PAM work.
 |---|---|
 | [`psm-chrome-update`](psm-chrome-update) | Weekly, unattended update of Chrome and chromedriver on PSM servers (scheduled task, PowerShell) |
 | [`ccp-test`](ccp-test) | Step-by-step connectivity test for the Central Credential Provider: DNS, TCP, TLS, GetPassword (Python, standard library only) |
+| [`ansible-ccp`](ansible-ccp) | Ansible playbook that runs a privileged job with an account taken from the CCP at run time |
 | [`credential-provider-examples/cp`](credential-provider-examples/cp) | Retrieving a secret through the local **Credential Provider** (Application Password SDK): batch, PowerShell, bash, Python (pyaim), Java, C# |
 | [`credential-provider-examples/ccp`](credential-provider-examples/ccp) | The same through the **Central Credential Provider** REST API: PowerShell, curl + jq, Python, Java, C#, Node.js, Ansible |
 | [`identity-connector-log`](identity-connector-log) | Shows a CyberArk Identity Connector log with its UTC timestamps converted to local time |
@@ -57,6 +58,20 @@ python3 ccp_test.py --url https://ccp.example.local --appid MyApp --safe MySafe 
 - Exit code 0 when the secret was retrieved, 1 when a step failed, 2 for bad arguments, so it fits a cron job or a pipeline check.
 
 Standard library only, Python 3.6+: nothing to install on the server.
+
+## Ansible with the CCP
+
+`ccp_ssh_job.yml` has no credential in the playbook and no inventory file. The first play asks the CCP for the account; the address, user name and secret that come back become the target of the second play, which does the privileged work (here: installs a package).
+
+```bash
+ansible-galaxy collection install cyberark.pas
+ansible-playbook ccp_ssh_job.yml
+```
+
+- Rotate the password in PVWA and run the playbook again without touching it: it keeps working, because nothing is stored on the controller.
+- The connection is forced to password authentication, so `/var/log/secure` on the target shows `Accepted password`: proof that the secret from the Vault was used.
+- The secret-carrying tasks run with `no_log: true`.
+- SSH password authentication needs `sshpass` on the controller. A non-root account also needs `become`.
 
 ## Credential Provider examples
 
