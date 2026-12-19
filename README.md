@@ -31,4 +31,6 @@ The connector writes `log.txt` in UTC, while Windows event logs and the componen
 .\Show-ConnectorLog.ps1 -Tail 200 -Wait
 ```
 
-Not affiliated with or endorsed by CyberArk.
+## License
+
+MIT, see [LICENSE](LICENSE). Not affiliated with or endorsed by CyberArk.
