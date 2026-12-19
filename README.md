@@ -5,6 +5,7 @@ Small, self-contained scripts and examples from day-to-day CyberArk PAM work.
 | Folder | What is inside |
 |---|---|
 | [`psm-chrome-update`](psm-chrome-update) | Weekly, unattended update of Chrome and chromedriver on PSM servers (scheduled task, PowerShell) |
+| [`ccp-test`](ccp-test) | Step-by-step connectivity test for the Central Credential Provider: DNS, TCP, TLS, GetPassword (Python, standard library only) |
 | [`credential-provider-examples/cp`](credential-provider-examples/cp) | Retrieving a secret through the local **Credential Provider** (Application Password SDK): batch, PowerShell, bash, Python (pyaim), Java, C# |
 | [`credential-provider-examples/ccp`](credential-provider-examples/ccp) | The same through the **Central Credential Provider** REST API: PowerShell, curl + jq, Python, Java, C#, Node.js, Ansible |
 | [`identity-connector-log`](identity-connector-log) | Shows a CyberArk Identity Connector log with its UTC timestamps converted to local time |
@@ -33,6 +34,29 @@ The log is written next to the script as `<date>_SUCCESS.txt` or `<date>_FAILED.
 The task runs as SYSTEM, and SYSTEM usually has no proxy even where administrators do. That is why the proxy is written both into the worker and into `WebDriverUpdater.exe.config`. If the download fails, run `Net-Test.ps1` interactively and as SYSTEM and compare the two results.
 
 Requirements: Windows PowerShell 5.1, the PSM in its default folder, CyberArk's `WebDriverUpdater` tool on the server, and internet access for the Chrome MSI (`dl.google.com`) and for `WebDriverUpdater`, directly or through the proxy.
+
+## CCP connectivity test
+
+`ccp_test.py` answers one question from the application server: can this host get a secret from the CCP, and if not, at which step does it stop?
+
+```bash
+python3 ccp_test.py --url https://ccp.example.local --appid MyApp --safe MySafe --object MyAccount
+```
+
+| Step | What a failure means |
+|---|---|
+| DNS | The name does not resolve on this host |
+| TCP | Firewall, routing or IIS not listening. The source address of this host is printed: that is the value for the Application's Allowed Machines |
+| TLS | Untrusted CA, a name that is not in the certificate, an expired certificate, or IIS demanding a client certificate. The certificate the CCP presents is shown |
+| GetPassword | The CCP error code with what to check: `APPAP004E` (no such account, or no Safe permissions), `APPAP306E` (the caller failed the Application's authentication), wrong URL path, IIS settings |
+
+- The secret is never printed, only its length; `--show-secret` prints it for a test account.
+- `--cafile` takes the CA that signed the CCP certificate, `--cert` and `--key` a client certificate.
+- Proxy variables in the environment are ignored on purpose: the CCP has to see the address of this host, otherwise Allowed Machines matches the proxy.
+- TLS problems stop the test; `--insecure` continues without verification, for diagnostics only.
+- Exit code 0 when the secret was retrieved, 1 when a step failed, 2 for bad arguments, so it fits a cron job or a pipeline check.
+
+Standard library only, Python 3.6+: nothing to install on the server.
 
 ## Credential Provider examples
 
